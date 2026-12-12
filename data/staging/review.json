@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-11T12:31:43.798Z",
+  "builtAt": "2026-12-12T12:41:44.089Z",
   "live": true,
   "batches": [
     {
@@ -1152,10 +1152,6 @@
           "gates": {
             "g1": "fail",
             "g1fail": [
-              {
-                "code": "E_URL_BRAND",
-                "msg": "sources[0] 페이지에 브랜드명(커클랜드 / kirkland)이 없습니다: https://www.costco.co.kr/Pet-Supplies/Kirkland-Signature-Premium-Dog-Food-1587kg-x-32ea/p/643115"
-              },
               {
                 "code": "E_URL_DEAD",
                 "msg": "sources[2] HTTP 403: https://prod.danawa.com/info/?pcode=4905882"
