@@ -316,8 +316,8 @@ await pg.waitForSelector('.app');
   /* 푸터 링크가 실제로 그 화면을 여는가 */
   await pg.evaluate(() => { location.hash = '#/'; }); await pg.waitForTimeout(300);
   await pg.click('.foot-nav [data-go="terms"]'); await pg.waitForTimeout(350);
-  const hash = await pg.evaluate(() => location.hash);
-  if (hash !== '#/terms') bad.push(`푸터 이용약관 링크가 ${hash} 로 감`);
+  const at = await pg.evaluate(() => location.pathname);
+  if (at !== '/terms/') bad.push(`푸터 이용약관 링크가 ${at} 로 감`);
   if (bad.length) bug('front', 'TC-F14', 'P2', bad.join(' / '));
   else pass('TC-F14', '약관·방침 화면 · 푸터 링크');
 }

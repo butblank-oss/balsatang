@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex">
 <title>발사탕</title>
-<!-- 없는 주소(지워진 사료 등)는 홈으로 보낸다. 빈 404 화면에서 길을 잃지 않게. -->
-<script>location.replace('/')</script></head>
+<!-- 정적 파일이 없는 경로(/search/, /compare/, 분석 전 사료 …)는 앱으로 넘긴다.
+     앱(app.js currentRoute)이 ?r= 를 읽어 그 화면을 열고 주소를 원래 경로로 되돌린다.
+     앱도 모르는 경로(지워진 사료 등)면 홈이 열린다 — 빈 404 화면에서 길을 잃지 않게. -->
+<script>location.replace('/?r=' + encodeURIComponent(location.pathname + location.search))</script></head>
 <body><p><a href="/">발사탕 홈으로</a></p></body></html>

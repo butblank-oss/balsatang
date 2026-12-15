@@ -1,7 +1,7 @@
 name: 검색용 페이지 갱신
 
 # 사료·글이 바뀌면 /food/<id>/ · /content/<id>/ · sitemap.xml 을 다시 만든다.
-# 화면 주소가 # 방식이라 검색엔진은 이 파일들로만 사료를 읽는다 (scripts/build-pages.mjs 머리말).
+# 앱은 한 장짜리라 검색엔진은 이 파일들로만 사료를 읽는다 (scripts/build-pages.mjs 머리말).
 # 어드민이 data.js 를 커밋하면 이게 돌아서, 사람이 따로 할 일은 없다.
 
 on:

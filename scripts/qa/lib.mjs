@@ -27,8 +27,15 @@ const readable = p => p && fs.existsSync(p) && !fs.statSync(p).isDirectory();
 
 export function serve(port) {
   const srv = http.createServer((req, res) => {
-    const p = resolveFile(req.url);
-    if (!readable(p)) { res.writeHead(404); return res.end('404'); }
+    let p = resolveFile(req.url);
+    /* GitHub Pages 처럼: 폴더는 그 안의 index.html, 없는 주소는 404.html 을 404 로 준다.
+       앱 화면 주소가 경로(/custom/, /food/<id>/)라 새로고침 검사에 이게 필요하다. */
+    if (p && fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
+    if (!readable(p)) {
+      const nf = path.join(ROOT, '404.html');
+      if (!fs.existsSync(nf)) { res.writeHead(404); return res.end('404'); }
+      res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(nf));
+    }
     res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' });
     res.end(fs.readFileSync(p));
   });
@@ -53,7 +60,12 @@ export function watch(pg, surface) {
   const log = { errors: [], missing: [], console: [] };
   pg.on('pageerror', e => log.errors.push(e.message));
   pg.on('console', m => { if (m.type() === 'error') log.console.push(m.text()); });
-  pg.on('response', r => { if (r.status() >= 400 && new URL(r.url()).hostname === 'localhost') log.missing.push(`${r.status()} ${r.url()}`); });
+  pg.on('response', r => {
+    if (r.status() < 400 || new URL(r.url()).hostname !== 'localhost') return;
+    /* 화면 경로(/custom/ 등)로 새로고침하면 404.html 이 받아 앱으로 넘긴다 — 정상 경로라 세지 않는다 */
+    if (r.status() === 404 && r.request().isNavigationRequest()) return;
+    log.missing.push(`${r.status()} ${r.url()}`);
+  });
   return log;
 }
 

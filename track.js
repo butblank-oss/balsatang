@@ -177,6 +177,8 @@
     for (let i = 0; i < rows.length; i += MAX_BATCH) send(rows.slice(i, i + MAX_BATCH), beacon);
   }
 
+  /* 지금 화면의 주소. 경로(/food/<id>/)에 검색어만 붙인다 — utm 같은 꼬리표는 acquisition 이 따로 적는다 */
+  const route = () => location.pathname + (location.pathname.startsWith('/search') ? location.search : '');
   function track(name, props) {
     if (!enabled()) return;
     try {
@@ -187,7 +189,7 @@
         session_id: s.id,
         name: String(name).slice(0, 40),
         props: props || {},
-        screen: cut(location.hash || '#/', 200),
+        screen: cut(route(), 200),
         client_ts: new Date().toISOString()
       });
       if (queue.length >= MAX_BATCH) flush();
@@ -197,8 +199,9 @@
   }
 
   /* ── GA4 ──
-     해시 라우팅(#/detail/…)이라 GA 가 화면 이동을 스스로 못 본다. screen_view 를 page_view 로 바꿔 보낸다.
-     주소는 '#/' 를 뺀 경로로 적는다(#/detail/abc → /detail/abc). 첫 화면의 utm 은 GA 가 주소에서 읽는다.
+     한 장짜리 앱이라 pushState 로 옮긴 화면을 GA 가 스스로 못 본다. screen_view 를 page_view 로 바꿔 보낸다.
+     주소는 끝의 / 를 뺀 경로로 적는다(/food/abc/ → /food/abc) — 예전 # 방식 기록과 같은 모양이다.
+     첫 화면의 utm 은 GA 가 주소에서 읽는다.
      GA 가 스스로 만드는 이름(first_visit·session_start)과 내부용 이벤트는 보내지 않는다. */
   const GA_SKIP = new Set(['first_visit', 'session_start', 'leave', 'owner_mark', 'tracking_on', 'tracking_off']);
   let gaOn = null, gaFirst = true;
@@ -222,8 +225,8 @@
     return true;
   }
   function gaPath() {
-    const h = (location.hash || '').replace(/^#/, '');
-    return (h.startsWith('/') ? h : '/' + h).replace(/\/+$/, '') || '/';
+    const [p, q] = route().split('?');
+    return (p.replace(/\/+$/, '') || '/') + (q ? '?' + q : '');
   }
   function gaSend(name, props) {
     if (GA_SKIP.has(name) || !gaReady()) return;
@@ -253,8 +256,8 @@
     base = { device_id: d.id, ...env(), ...acquisition() };
     if (s.fresh) {
       const ag = agent();
-      if (d.isNew) track('first_visit', { landing: cut(location.hash || '#/', 200), ...ag });
-      track('session_start', { landing: cut(location.hash || '#/', 200), ...ag });
+      if (d.isNew) track('first_visit', { landing: cut(route(), 200), ...ag });
+      track('session_start', { landing: cut(route(), 200), ...ag });
     }
     starting = false;
   }

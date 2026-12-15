@@ -395,20 +395,35 @@ const TABS = ['home', 'compare', 'content', 'custom'];
    글 상세는 콘텐츠다. 검색·사료 상세는 어디서든 들어오므로 직전 탭을 그대로 둔다. */
 const TAB_PARENT = { wizard: 'custom', article: 'content' };
 
-function hashFor(screen, opt = {}) {
+/* 주소는 진짜 경로로 적는다 (/food/<id>/, /content/<id>/). 예전엔 '#/글/…' 처럼 # 뒤에
+   적었는데, 한글과 # 이 섞인 주소는 낯설어 보이고 검색엔진은 # 뒤를 읽지 않는다.
+   사료·글 경로는 build-pages 가 만드는 검색용 페이지 주소와 같다 — 한 글에 주소가 하나다. */
+function urlFor(screen, opt = {}) {
   switch (screen) {
-    case 'home': return '#/';
-    case 'search': return '#/search' + (state.query ? '?q=' + encodeURIComponent(state.query) : '');
-    case 'detail': return '#/food/' + encodeURIComponent(opt.id ?? state.detailId ?? '');
-    case 'article': return '#/글/' + encodeURIComponent(opt.articleId ?? state.articleId ?? '');
-    default: return '#/' + screen;
+    case 'home': return '/';
+    case 'search': return '/search/' + (state.query ? '?q=' + encodeURIComponent(state.query) : '');
+    case 'detail': return '/food/' + encodeURIComponent(opt.id ?? state.detailId ?? '') + '/';
+    case 'article': return '/content/' + encodeURIComponent(opt.articleId ?? state.articleId ?? '') + '/';
+    default: return '/' + screen + '/';
   }
 }
 
-/* 주소를 읽어 화면 상태로 되돌린다. 모르는 주소면 홈. */
-function applyHash(h = location.hash) {
-  const [pathPart, queryPart] = String(h).replace(/^#\/?/, '').split('?');
-  const seg = pathPart.split('/').filter(Boolean).map(decodeURIComponent);
+/* 지금 열 화면의 경로. 셋 중 하나에서 온다.
+   · 예전 주소(#/글/…, #/food/…) — 이미 퍼진 링크·북마크도 그대로 열려야 한다
+   · 404.html 이 넘긴 ?r= — 정적 파일이 없는 경로(/search/, /compare/ …)로 바로 들어온 경우
+   · 그 밖엔 주소창의 경로 그대로 */
+function currentRoute() {
+  if (/^#\/./.test(location.hash) || location.hash === '#/') return location.hash.slice(1);
+  const r = new URLSearchParams(location.search).get('r');
+  if (r && r.startsWith('/')) return r;
+  return location.pathname + location.search;
+}
+
+/* 경로를 읽어 화면 상태로 되돌린다. 모르는 경로면 홈. */
+function applyRoute(route = currentRoute()) {
+  const [pathPart, queryPart] = String(route).split('?');
+  let seg;
+  try { seg = pathPart.split('/').filter(Boolean).map(decodeURIComponent); } catch { seg = []; }
   const q = new URLSearchParams(queryPart || '');
 
   if (!seg.length) { state.screen = state.tab = 'home'; return; }
@@ -421,7 +436,8 @@ function applyHash(h = location.hash) {
   if (head === 'food' && arg && FOODS_ALL.some(f => f.id === arg)) {
     state.detailId = arg; state.detailTab = 'nutrition'; state.screen = 'detail'; return;
   }
-  if (head === '글' && arg) { state.articleId = arg; state.screen = 'article'; return; }
+  /* '글' 은 예전 주소(#/글/<id>) */
+  if ((head === 'content' || head === '글') && arg) { state.articleId = arg; state.screen = 'article'; return; }
   if (TABS.includes(head)) { state.screen = state.tab = head; return; }
   if (['wizard', 'terms', 'privacy'].includes(head)) { state.screen = head; return; }
   state.screen = state.tab = 'home';
@@ -439,17 +455,23 @@ function go(screen, opt = {}) {
   state.screen = screen;
   render();
   window.scrollTo(0, 0);
-  history.pushState({ screen, ...opt }, '', hashFor(screen, opt));
+  history.pushState({ screen, ...opt }, '', urlFor(screen, opt));
 }
 
 /* 검색어는 화면을 옮기지 않고 주소만 갈아끼운다 — 글자마다 방문 기록이 쌓이면
    뒤로가기를 스무 번 눌러야 빠져나온다. */
 function syncSearchUrl() {
   if (state.screen !== 'search') return;
-  history.replaceState({ screen: 'search' }, '', hashFor('search'));
+  history.replaceState({ screen: 'search' }, '', urlFor('search'));
 }
 
-window.addEventListener('popstate', () => { applyHash(); render(); });
+window.addEventListener('popstate', () => { applyRoute(); render(); });
+/* 누가 예전 방식으로 #/… 를 붙여도(옛 링크·QA 스크립트) 같은 화면을 열고 주소는 경로로 고친다 */
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#/')) return;
+  applyRoute(); render(); window.scrollTo(0, 0);
+  history.replaceState({ screen: state.screen }, '', urlFor(state.screen));
+});
 
 /* ═══════════════════════════════════════════════════════
    01 홈
@@ -2106,10 +2128,9 @@ function wire() {
   });
   on('[data-share]', 'click', async () => {
     const f = FOODS.find(x => x.id === state.detailId);
-    /* 분석된 사료는 검색용 진짜 주소(/food/<id>/)가 있다. 그걸 퍼뜨려야 검색에도 쌓인다. */
+    /* 사료 주소는 하나(/food/<id>/)다. 분석된 사료는 검색용 페이지가, 아직인 사료는 404.html 이 받아 앱으로 넘긴다. */
     /* ?from=share — 받은 사람이 어느 앱에서 열든 사용 분석에 '공유 링크' 로 잡히게. */
-    const url = analysisState(f) === 'analyzed' ? `${location.origin}/food/${encodeURIComponent(f.id)}/?from=share`
-      : `${location.origin}/?from=share${location.hash}`;
+    const url = `${location.origin}/food/${encodeURIComponent(f.id)}/?from=share`;
     const share = { title: `${f.brand} ${f.name} — 발사탕`, url };
     /* 예전엔 navigator.share 가 없으면 복사하지도 않고 '복사했어요' 라고만 했다.
        거짓말이다. 실제로 복사하고, 그것도 안 되면 안 됐다고 말한다. */
@@ -2310,9 +2331,18 @@ function logScreen(s) {
 /* ═══ 시작 ═══ */
 load();
 /* 주소에 적힌 화면부터 되살린다. 새로고침해도 보던 곳에 그대로 있어야 한다. */
-applyHash();
+applyRoute();
+/* 첫 화면 기록(track)이 정리된 주소를 읽도록 그리기 전에 고친다 */
+{
+  /* 주소를 화면에 맞춰 정리한다. 경로 방식이 아닌 흔적(#/…, ?r=)은 지우고,
+     ?from=share·utm 같은 나머지 꼬리표는 남긴다 (검색 화면은 ?q 를 urlFor 가 다시 붙인다). */
+  const keep = new URLSearchParams(location.search);
+  ['r', 'q'].forEach(k => keep.delete(k));
+  let url = urlFor(state.screen);
+  if ([...keep].length) url += (url.includes('?') ? '&' : '?') + keep;
+  history.replaceState({ screen: state.screen }, '', url);
+}
 render();
-history.replaceState({ screen: state.screen }, '', hashFor(state.screen));
 /* 운영자 표시를 켜고 끈 직후 — 됐다는 걸 알려 준다 (track.js 의 ?bs_owner=on|off). */
 if (window.Track?.ownerChanged) setTimeout(() => toast(Track.ownerChanged === 'on'
   ? '이 브라우저는 이제 \'내 방문\' 으로 표시돼요 — 사용 분석 숫자에서 빠져요' : '내 방문 표시를 껐어요'), 400);

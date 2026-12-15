@@ -2,14 +2,14 @@
 /* 검색엔진이 읽을 수 있는 사료·콘텐츠 페이지를 만든다.
 
    ── 왜 필요한가 ──
-   화면 주소가 '#/food/…' 다. 검색엔진은 # 뒤를 다른 페이지로 보지 않아서,
-   사료가 몇 종이든 홈 한 장만 색인한다. '오리젠 성분' 으로 검색해도 나올 수가 없다.
-   그래서 사료·글마다 진짜 주소(/food/<id>/, /content/<id>/)를 가진 HTML 을 만든다.
+   앱은 한 장짜리(index.html)라 그대로면 검색엔진이 홈 한 장만 색인한다.
+   '오리젠 성분' 으로 검색해도 나올 수가 없다.
+   그래서 사료·글마다 그 주소(/food/<id>/, /content/<id>/)에 HTML 을 만든다.
 
    ── 사람이 열면 ──
-   같은 앱이 그대로 뜬다. index.html 을 본으로 쓰고 <base href="/"> 만 넣어
-   스크립트·스타일을 루트에서 읽는다. 앱이 켜지기 전에 주소를 '/#/food/<id>' 로
-   바꿔 두면 앱은 평소처럼 그 화면을 연다. 앱이 그리는 내용과 이 파일에 적힌
+   같은 앱이 그대로 뜬다. index.html 을 본으로 쓴다(<base href="/"> 가 있어
+   스크립트·스타일을 루트에서 읽는다). 앱 화면 주소도 같은 /food/<id>/ 라서
+   앱은 주소를 그대로 읽어 그 화면을 연다. 앱이 그리는 내용과 이 파일에 적힌
    내용은 같은 데이터에서 나온다 — 검색엔진에만 다른 걸 보여 주지 않는다.
 
    ── 무엇을 만드나 ──
@@ -68,7 +68,7 @@ const cut = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return 
 
 /* ── 페이지 틀 ── */
 const shell = read('index.html');
-function page({ url, title, desc, image, type = 'website', hash, body, jsonld }) {
+function page({ url, title, desc, image, type = 'website', body, jsonld }) {
   let h = shell;
   const swap = (re, to) => { if (!re.test(h)) throw new Error('index.html 에서 찾지 못함: ' + re); h = h.replace(re, to); };
   swap(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
@@ -80,8 +80,8 @@ function page({ url, title, desc, image, type = 'website', hash, body, jsonld })
   swap(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
   if (image) h = h.replace(/(<meta name="twitter:card" content=")summary(">)/,
     `$1summary_large_image$2\n<meta property="og:image" content="${esc(image)}">`);
-  /* 스크립트·스타일을 루트에서 읽게. 앱이 켜지기 전에 화면 주소를 맞춘다. */
-  swap(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<base href="/">\n<script>if(!location.hash)history.replaceState(null,'','/'+location.search+'${hash}')</script>`);
+  /* 깊은 경로에서도 스크립트·스타일을 루트에서 읽어야 한다. index.html 에 이미 있다. */
+  if (!/<base href="\/">/.test(h)) throw new Error('index.html 에 <base href="/"> 가 없습니다');
   if (jsonld) h = h.replace('</head>', `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>\n</head>`);
   swap(/<main id="view"><\/main>/, `<main id="view"><article class="seo" style="padding:24px 20px 120px;line-height:1.7">${body}</article></main>`);
   return h;
@@ -103,7 +103,7 @@ function foodBody(f, d) {
   ${rows ? `<h2>보장성분</h2><table>${rows}</table>` : ''}
   ${ingr.length ? `<h2>원재료 (표기 순서)</h2><ol>${ingr.map(i => `<li>${esc(i.name)}${i.desc ? ` — ${esc(i.desc)}` : ''}</li>`).join('')}</ol>` : ''}
   ${warns.length ? `<h2>주의할 원료</h2><ul>${warns.map(i => `<li><b>${esc(i.name)}</b>${i.basis ? ` — ${esc(i.basis)}` : ''}</li>`).join('')}</ul>` : ''}
-  <p><a href="/#/food/${encodeURIComponent(f.id)}">발사탕에서 급여량·가격까지 보기</a></p>`;
+  <p><a href="/food/${encodeURIComponent(f.id)}/">발사탕에서 급여량·가격까지 보기</a></p>`;
 }
 
 function foodDesc(f, d) {
@@ -129,7 +129,7 @@ for (const f of foods) {
   const d = DETAIL[f.id];
   const url = `${SITE_URL}/food/${encodeURIComponent(f.id)}/`;
   write(`food/${f.id}`, page({
-    url, hash: `#/food/${encodeURIComponent(f.id)}`,
+    url,
     title: `${f.brand} ${f.name} 성분 분석 — 발사탕`,
     desc: foodDesc(f, d),
     image: /^https:\/\//.test(f.thumb || '') ? f.thumb : null,
@@ -143,7 +143,7 @@ for (const a of ARTICLES) {
   const url = `${SITE_URL}/content/${a.id}/`;
   const image = coverUrl(a);
   write(`content/${a.id}`, page({
-    url, type: 'article', hash: `#/글/${encodeURIComponent(a.id)}`,
+    url, type: 'article',
     title: `${seoTitleOf(a)} — 발사탕`,
     desc: seoDescOf(a),
     image,
