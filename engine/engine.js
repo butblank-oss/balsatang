@@ -475,14 +475,24 @@ function fillPhrase(tpl, vars = {}) {
   return String(tpl ?? '').replace(/\{(\w+)\}/g, (_, k) => {
     const v = vars[k];
     return v == null || v === '' ? '' : String(v);
-  }).replace(/\s{2,}/g, ' ').trim();
+  }).replace(/\s{2,}/g, ' ').trim()
+    /* '{items} — 설명' 에서 값이 비면 대시만 남는다 */
+    .replace(/^—\s*/, '');
 }
 
-/* 사료 하나에서 문구에 쓸 값을 뽑는다 */
-function phraseVars({ nutrient = {}, ingr = [], price = {} } = {}) {
+/* 사료 하나에서 문구에 쓸 값을 뽑는다.
+   기능성 원료는 그 사료에 실제로 든 이름을 쓴다 — 템플릿에 '초록입홍합' 같은 예시를
+   박아 두었더니, 초록입홍합이 없는 사료에도 그대로 찍혔다. */
+function phraseVars({ nutrient = {}, ingr = [], price = {}, funcIngr = {} } = {}) {
   const pct = v => (v == null ? null : `${v}%`);
   const allergens = ingr.filter(i => i.allergen).map(i => i.name);
+  const funcNames = k => {
+    const names = (funcIngr?.[k] ?? []).map(x => x.n);
+    return names.length ? names.slice(0, 3).join('·') : null;
+  };
   return {
+    eyeIngr: funcNames('eye_tear'), jointIngr: funcNames('joint'),
+    gutIngr: funcNames('digestive'), immuneIngr: funcNames('immune'),
     protein: pct(nutrient.protein), fat: pct(nutrient.fat), fiber: pct(nutrient.fiber),
     moisture: pct(nutrient.moisture), dmCarb: pct(nutrient.dmCarb), meat: pct(nutrient.meat),
     first: ingr[0]?.name ?? null,
