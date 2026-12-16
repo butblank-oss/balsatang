@@ -52,6 +52,14 @@ if (scope) {
       if (!ids.has(k)) problems.push(`DETAIL 에 없는 사료의 항목이 있습니다: ${k}`);
     }
   }
+
+  /* 4. 옮겨 적은 값이 원본과 맞는가 — 가성비 카드·기능성 카드·주의성분 수 */
+  if (Array.isArray(FOODS_ALL) && DETAIL) {
+    const { findStale } = await import('./lib/card-sync.mjs');
+    for (const s of findStale(FOODS_ALL, DETAIL)) {
+      problems.push(`${s.at} — ${s.what}${s.fix ? ' (npm run cards 로 고칠 수 있습니다)' : ''}`);
+    }
+  }
 }
 
 const line = '─'.repeat(60);
@@ -59,7 +67,7 @@ console.log(`\ndata.js 검사`);
 console.log(line);
 if (problems.length) {
   for (const p of problems) console.log(`  ✗ ${p}`);
-  console.log(`\n${line}\n문제 ${problems.length}건 — 이대로 배포하면 사이트가 깨집니다\n`);
+  console.log(`\n${line}\n문제 ${problems.length}건 — 이대로 배포하면 사이트가 깨지거나 틀린 값이 나갑니다\n`);
   process.exit(1);
 }
 const { FOODS_ALL, FOODS, DETAIL } = scope;

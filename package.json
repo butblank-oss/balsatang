@@ -13,6 +13,7 @@
     "review:live": "NODE_USE_ENV_PROXY=1 node scripts/build-review.mjs --live",
     "publish": "node scripts/merge-approved.mjs",
     "verify": "node scripts/verify-data.mjs",
+    "cards": "node scripts/refresh-cards.mjs",
     "check": "npm run verify && npm run surfaces && npm run dict && npm run gate1-ga && npm run rxfor && npm run warnn-rxfor && npm run srcorigin && npm run gate1 && npm run gate3",
     "surfaces": "node scripts/verify-surfaces.mjs",
     "dict": "node scripts/ingredient-dict.test.mjs",
