@@ -53,7 +53,22 @@ if (scope) {
     }
   }
 
-  /* 4. 옮겨 적은 값이 원본과 맞는가 — 가성비 카드·기능성 카드·주의성분 수 */
+  /* 4. 말이 안 되는 숫자 — 급여량·가격 계산에 바로 들어가는 칸들.
+     열량 49500(오타)과 무게 39006000(값 두 개가 붙음)이 화면까지 나간 적이 있다. */
+  if (Array.isArray(FOODS_ALL) && DETAIL) {
+    for (const f of FOODS_ALL) {
+      const at = `${f.brand} ${f.name}`;
+      const cal = DETAIL[f.id]?.nutrient?.calKg;
+      if (cal != null && (cal < 300 || cal > 6000)) problems.push(`${at} — 열량 ${cal} kcal/kg 는 사료로 불가능한 값입니다`);
+      const opts = f.price?.wgOptions ?? [];
+      const odd = opts.filter(g => !(g >= 30 && g <= 50000));
+      if (odd.length) problems.push(`${at} — 무게 목록에 말이 안 되는 값: ${odd.join(', ')}g`);
+      if (f.price?.wg && opts.length && !opts.includes(f.price.wg))
+        problems.push(`${at} — 가격 기준 용량 ${f.price.wg}g 이 무게 목록 [${opts.join(', ')}] 에 없습니다`);
+    }
+  }
+
+  /* 5. 옮겨 적은 값이 원본과 맞는가 — 가성비 카드·기능성 카드·주의성분 수 */
   if (Array.isArray(FOODS_ALL) && DETAIL) {
     const { findStale } = await import('./lib/card-sync.mjs');
     for (const s of findStale(FOODS_ALL, DETAIL)) {
